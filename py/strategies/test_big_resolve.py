@@ -7,7 +7,7 @@ logger = config.config.logger
 ERROR_MSG = "IMUNES warning - Issues encountered"
 
 async def test_big_resolve(test_config):
-    await util.start_simulation()
+    await util.start_simulation(allow_warn=True)
     print_output = ''
     status = None
     TIMEOUT_MIN = test_config["start"]
@@ -62,7 +62,7 @@ async def test_big_resolve(test_config):
     
         logger.debug('Starting new simulation with changed eid')
         current_timeout = tout
-        await util.start_simulation()
+        await util.start_simulation(allow_warn=True)
         logger.debug('Simulation started')
         if ERROR_MSG not in config.state.imunes_output:
             status = True

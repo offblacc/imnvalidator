@@ -5,10 +5,7 @@ from typing import Tuple
 import subshell
 
 async def arpcheck(test_config) -> Tuple[bool, str]:
-    if not config.state.sim_running:
-        no_warn = await util.start_simulation()
-        if not no_warn:
-            return False, util.format_fail_test('Encountered warnings while starting simulation')
+    await util.start_simulation()
         
     status, print_output = False, ''
     nodes = test_config["source_nodes"]

@@ -63,7 +63,8 @@ class State:
         self._eid = None
         self.all_eids = []
         self.sim_starting = False # IMUNES is starting, we don't know the eid yet
-        self.sim_running = None # set by strategy start_simulation, when user needs more control
+        self.sim_running = False # set by util.start_simulation() and util.stop_simulation()
+        self.start_warnings = '' # warnings IMUNES gave while starting the current simulation
         
     def set_eid(self, value):
         self.all_eids.append(value)

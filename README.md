@@ -270,6 +270,8 @@ After these two steps, your new test type will be successfully recognized and wi
 
 Each test needs to return a tuple contaning a boolean and a string, the boolean representing test status (True = success) and the string which determines what is printed out. For reference, check out `py/strategies/traceroute.py`, where you will see how that string is built throughout the test's execution and which utility functions were used for output formatting. Most importantly, these are `format_pass_subtest`, `format_fail_subtest` and `format_end_status`. You'll also find it useful importing `config` as it contains a lot of useful variables and state information, so be sure to check it out.
 
+If your test needs the simulation, call `await util.start_simulation()` at the beginning. It starts the simulation if it isn't running already, and if IMUNES gave any warnings while starting it, your test fails there and the warnings are printed. If your test should run regardless of the warnings, use `await util.start_simulation(allow_warn=True)`: it returns `False` if there were any, and you'll find them in `config.state.start_warnings`.
+
 The `util.py` file is currently a stew of everything imaginable. As the project grew, I haven't done my due dilligence and fragmented it by function. On the bright side, if you need something, you probably know where you'll find it.
 
 

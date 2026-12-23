@@ -15,6 +15,9 @@ red_code = '\033[91m' if isatty else ''
 reset_code = '\033[0m' if isatty else ''
 logger = logging.getLogger("imnvalidator")
     
+class SimulationWarnings(Exception):
+    """The simulation is running, but IMUNES gave warnings while starting it."""
+
 async def start_process(cmd: str, new_session=False):
     return await asyncio.create_subprocess_shell(
         cmd,
@@ -138,10 +141,42 @@ def read_JSON_from_file(JSON_filepath: str):
     with open(JSON_filepath, "r") as json_file:
         return json.load(json_file)
 
-async def start_simulation():
-    if config.state.sim_running:
-        print("Attempted to start simulation but it's already running. This might be a bug, please report.")
-        return True
+def find_warnings(imunes_output: str) -> str:
+    """Returns warnings from IMUNES output: each line mentioning a warning, along with the lines
+    that explain it (e.g. the list of nodes), up to an empty line or the next step ("Creating links...").
+    """
+    found, in_warning = [], False
+    for line in imunes_output.splitlines():
+        line = line.strip()
+        if 'warning' in line.lower():
+            in_warning = True
+        elif not line or line.endswith('...'):
+            in_warning = False
+        if in_warning:
+            found.append(line)
+    return '\n'.join(found)
+
+async def start_simulation(allow_warn=False) -> bool:
+    """Makes sure the simulation is running, starts it if it isn't.
+
+    If IMUNES gave warnings while starting it, raises SimulationWarnings, which fails the test
+    that called this. The simulation is left running, so each following test fails the same way,
+    without starting it all over again.
+
+    Args:
+        allow_warn (bool): Don't raise on warnings, for tests that need the simulation regardless.
+
+    Returns:
+        bool: True if the simulation started without warnings.
+    """
+    if not config.state.sim_running:
+        await _run_imunes_start()
+    warnings = config.state.start_warnings
+    if warnings and not allow_warn:
+        raise SimulationWarnings(warnings)
+    return not warnings
+
+async def _run_imunes_start():
     imn_file = config.config.imunes_filename
     print_live = config.config.VERBOSE
     config.state.imunes_output = '' # reset to empty for new sim output log
@@ -181,15 +216,15 @@ async def start_simulation():
         print("Simulation failed to start")
         logger.debug("Simulation failed to start")
         raise RuntimeError("Simulation failed to start")
-    elif return_code == "0":
-        print(f"Simulation started successfully.")
-        logger.debug("Simulation started successfully.")
-    
-    if 'warning' in config.state.imunes_output.lower():
-        return False
-    
+
     config.state.sim_running = True
-    return True
+    config.state.start_warnings = find_warnings(config.state.imunes_output)
+    if config.state.start_warnings:
+        print("Simulation started, but with warnings.")
+        logger.debug(f"Simulation started with warnings:\n{config.state.start_warnings}")
+    else:
+        print("Simulation started successfully.")
+        logger.debug("Simulation started successfully.")
 
 async def stop_simulation(eid=None) -> str:
     if not eid:

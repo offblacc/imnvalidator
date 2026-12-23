@@ -125,7 +125,14 @@ async def run_single_test(test):
     strategy_module = importlib.import_module(f"strategies.{strategy_type}")
     strategy_function = getattr(strategy_module, strategy_type)
 
-    status, output = await strategy_function(test)
+    try:
+        status, output = await strategy_function(test)
+    except util.SimulationWarnings as warnings:
+        status = False
+        output = util.format_output_frame(str(warnings))
+        output += util.format_fail_test('Simulation started with warnings, test not run')
+        if not config.config.VERBOSE:
+            output += ' (use -v to see the whole IMUNES output)'
     return status, f'\nRunning {test["name"]}\n' + output
     # return status, output
 

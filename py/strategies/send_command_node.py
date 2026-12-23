@@ -6,10 +6,7 @@ import subshell
 
 async def send_command_node(test_config) -> Tuple[bool, str]:
     print_output = ''
-    if not config.state.sim_running:
-        no_warn = await util.start_simulation()
-        if not no_warn:
-            return False, util.format_fail_test('Encountered warnings while starting simulation')
+    await util.start_simulation()
 
     nodesh = subshell.NodeSubshell(test_config["node"])
     cmdout = nodesh.send(test_config["command"]) + '\n'

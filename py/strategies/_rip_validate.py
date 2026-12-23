@@ -26,10 +26,7 @@ async def _rip_validate(test_config) -> bool:
     ip4 = test_config.get("target_ip4")
     ip6 = test_config.get("target_ip6")
     
-    if not config.state.sim_running:
-        no_warn = await util.start_simulation()
-        if not no_warn:
-            return False, util.format_fail_test('Encountered warnings while starting simulation')
+    await util.start_simulation()
     
     time.sleep(15) # TODO temporary value, change later, as well as the constants above
     # await multiple times try in a loop..

@@ -5,10 +5,7 @@ import config
 verbose = config.config.VERBOSE
 
 async def ping(test_config) -> bool:
-    if not config.state.sim_running:
-        no_warn = await util.start_simulation()
-        if not no_warn:
-            return False, util.format_fail_test('Encountered warnings while starting simulation')
+    await util.start_simulation()
 
     eid = config.state.eid
     total = len(test_config["source_nodes"]) * len(test_config["target_ips"])
