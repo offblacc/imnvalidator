@@ -55,7 +55,6 @@ async def validate_installation():
             print(f"Test {dir.name} ended with an exception:")
             print(e)
             print(f"Cleaning up after this sim and continuing with other tests")
-            await util.stop_simulation()
         # cleanup after each one
         await util.stop_all_ran_sims()
             
@@ -183,6 +182,9 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         logger.debug('Interrupted')
         failures = interrupt.exit_code()
+
+    except util.SimulationStartError: # already printed why, a stacktrace doesn't help here
+        failures = 127
 
     except Exception as e:
         print(traceback.format_exc())

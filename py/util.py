@@ -15,6 +15,9 @@ red_code = '\033[91m' if isatty else ''
 reset_code = '\033[0m' if isatty else ''
 logger = logging.getLogger("imnvalidator")
     
+class SimulationStartError(Exception):
+    """IMUNES couldn't start the simulation."""
+
 class SimulationWarnings(Exception):
     """The simulation is running, but IMUNES gave warnings while starting it."""
 
@@ -193,7 +196,7 @@ async def _run_imunes_start():
     with interrupt.deferred(', the simulation has to finish starting before it can be stopped'):
         process = await start_imunes_process(cmd)  # don't need a PTY here, just start the simulation & read output
 
-        return_code = None
+        return_code, eid = None, None
         while True:
             line = await process.stdout.readline()
             if not line:
@@ -207,15 +210,19 @@ async def _run_imunes_start():
 
             ## fetch and set eid
             if pl.startswith("Experiment ID ="):
-                config.state.eid = pl.split()[-1]
+                eid = pl.split()[-1]
+                config.state.eid = eid
             return_code = pl
         config.state.sim_starting = False
 
-    ## Check return code
-    if return_code != "0":
+    ## IMUNES returns 0 even if it couldn't start anything (e.g. Docker isn't running), but then there's no eid
+    if return_code != "0" or not eid:
+        if not print_live:
+            lines = config.state.imunes_output.split('\n')
+            print(format_output_frame('\n'.join(l for l in lines if '\r' not in l))) # \r is in progress counters
         print("Simulation failed to start")
-        logger.debug("Simulation failed to start")
-        raise RuntimeError("Simulation failed to start")
+        logger.debug(f"Simulation failed to start, IMUNES output:\n{config.state.imunes_output}")
+        raise SimulationStartError("Simulation failed to start")
 
     config.state.sim_running = True
     config.state.start_warnings = find_warnings(config.state.imunes_output)
