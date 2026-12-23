@@ -13,7 +13,7 @@ import traceback
 
 logger = logging.getLogger("imnvalidator")
 
-async def main(imn_file, config_filepath, verbose, parallel, validate_install):
+async def main(imn_file, config_filepath, verbose, validate_install):
     config.config.VERBOSE = verbose
     config.config.validate_installation = validate_install
     
@@ -21,7 +21,7 @@ async def main(imn_file, config_filepath, verbose, parallel, validate_install):
         total_failed = await validate_installation()
         return total_failed
     else: # you got imn_file and config_filepath as args
-        await validate_simulation(imn_file, config_filepath, verbose, parallel)
+        await validate_simulation(imn_file, config_filepath)
         return
 
 
@@ -45,7 +45,7 @@ async def validate_installation():
         
         print(f"Starting test {dir.name}")
         try:
-            num_failed = await validate_simulation(schemefile, configfile, False, valinst=True)
+            num_failed = await validate_simulation(schemefile, configfile, valinst=True)
             total_num_failed += num_failed
             if num_failed != 0:
                 names_failed.append(dir.name)
@@ -64,7 +64,7 @@ async def validate_installation():
         print(f"Tests failed: {', '.join(names_failed)}")
     return total_num_failed
 
-async def validate_simulation(imn_file, config_filepath, parallel, valinst=False):
+async def validate_simulation(imn_file, config_filepath, valinst=False):
     config.config.imunes_filename = imn_file
     config.config.test_config_filename = config_filepath    
     test_config = None
@@ -89,39 +89,19 @@ async def validate_simulation(imn_file, config_filepath, parallel, valinst=False
         )
         exit(1)
 
-    logger.debug(f'Running tests in {"parallel" if parallel else "sequence"}')
-
-    ## Run each test
+    ## Run each test, one after another
     failures = 0
-    parallel = False # never start in parallel, deprecated for now
-    if parallel:
-        # Run tests in parallel
-        tasks = [run_single_test(test) for test in test_config["tests"]]
-        results = await asyncio.gather(*tasks)
-        logger.debug("Tests finished")
-        for test, (status, output) in zip(test_config["tests"], results):
-            print(output)
-            if status:
-                logger.debug(f'Test {test["name"]} failed')
-                continue
-            else:
-                logger.debug(f'Test {test["name"]} successful')
-            failures += 1
+    for test in test_config["tests"]:
+        status, output = await run_single_test(test)
+        print(output)
+        if status:
+            logger.debug(f'Test {test["name"]} successful')
+            continue
+        else:
+            logger.debug(f'Test {test["name"]} failed')
+        failures += 1
 
-        logger.debug(f"Tests finished with {failures} failures")
-    else:
-        # Run tests sequentially
-        for test in test_config["tests"]:
-            status, output = await run_single_test(test)
-            print(output)
-            if status:
-                logger.debug(f'Test {test["name"]} successful')
-                continue
-            else:
-                logger.debug(f'Test {test["name"]} failed')
-            failures += 1
-
-        logger.debug(f"Tests finished with {failures} failures")
+    logger.debug(f"Tests finished with {failures} failures")
 
 
     # if verbose: # don't print it.. clutter
@@ -163,7 +143,6 @@ if __name__ == "__main__":
     parser.add_argument("config_file", nargs="?", default=None, help="Path to the JSON config file defining the tests")
 
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose mode")
-    parser.add_argument("-p", "--parallel", action="store_true", help="Run tests in parallel")
     parser.add_argument("-t", "--timeit", action="store_true", help="Time the execution")
     parser.add_argument("-a", "--validate-installation", action="store_true",
                         help="Validate imunes installation itself running all in tests/")
@@ -189,7 +168,6 @@ if __name__ == "__main__":
                 args.imn_file,
                 args.config_file,
                 args.verbose,
-                args.parallel,
                 args.validate_installation,
             )
         )
