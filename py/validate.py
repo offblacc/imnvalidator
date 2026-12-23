@@ -10,6 +10,7 @@ import importlib
 import os
 import config
 import traceback
+import interrupt
 
 logger = logging.getLogger("imnvalidator")
 
@@ -160,6 +161,7 @@ if __name__ == "__main__":
 
     logger.debug("Starting main function")
     
+    interrupt.install()
     failures = None
     try:
         failures = asyncio.run(
@@ -171,15 +173,28 @@ if __name__ == "__main__":
             )
         )
 
+    except KeyboardInterrupt:
+        logger.debug('Interrupted')
+        failures = interrupt.exit_code()
+
     except Exception as e:
         print(traceback.format_exc())
         # print(f'Uncaught Exception: {e}')
         print(f'Stopping all started experiments')
-        asyncio.run(util.stop_all_ran_sims())
         failures = 127
 
     finally:
-        asyncio.run(util.stop_all_ran_sims())
+        try:
+            if not interrupt.quit_now():
+                asyncio.run(util.stop_all_ran_sims())
+        except KeyboardInterrupt:
+            failures = interrupt.exit_code()
+        if config.state.all_eids:
+            print(f"Simulations that might still be running: {', '.join(config.state.all_eids)}")
+        if config.state.sim_starting:
+            print("A simulation is still starting in the background, wait for it to show up in himage -l")
+        if config.state.all_eids or config.state.sim_starting:
+            print("List simulations with: himage -l, stop them with: imunes -b -e <id>")
         if args.timeit:
             end = time.time()
             print(f"Execution time: {end - start} seconds")

@@ -172,6 +172,10 @@ In the example above omitting the first and last test, or just one of them, will
 
 
 
+#### Stopping early
+Press `Ctrl+C` to stop testing; the framework stops the simulations it started and exits with status 130. The same goes for `kill` (SIGTERM), with status 143. If a simulation is still starting, it first waits for that to finish, because IMUNES can't properly clean up a half-started simulation. Press `Ctrl+C` again to quit immediately, but then a simulation might be left running: find it with `himage -l` and stop it with `imunes -b -e <id>`.
+
+
 ### 2. Validating IMUNES installation
 To check if your IMUNES installation is working properly, just run the framework with the `--validate-installation` or `-a` argument:
 

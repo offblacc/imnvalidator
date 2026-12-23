@@ -62,6 +62,7 @@ class State:
         self.imunes_output = ''
         self._eid = None
         self.all_eids = []
+        self.sim_starting = False # IMUNES is starting, we don't know the eid yet
         self.sim_running = None # set by strategy start_simulation, when user needs more control
         
     def set_eid(self, value):

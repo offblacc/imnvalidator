@@ -7,6 +7,7 @@ import json
 import sys
 from constants import AWAITS_PROMPT
 import subshell
+import interrupt
 
 isatty = sys.stdout.isatty()
 green_code = '\033[92m' if isatty else ''
@@ -14,14 +15,22 @@ red_code = '\033[91m' if isatty else ''
 reset_code = '\033[0m' if isatty else ''
 logger = logging.getLogger("imnvalidator")
     
-async def start_process(cmd: str):
+async def start_process(cmd: str, new_session=False):
     return await asyncio.create_subprocess_shell(
         cmd,
         limit=1024 * 256,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
+        start_new_session=new_session,
     )
+
+async def start_imunes_process(cmd: str):
+    """Starts IMUNES so that it always gets to finish, even if we quit before it does:
+    its own session keeps Ctrl+C from the terminal away from it, and the second cat
+    reads the rest of the output after we're gone (it would die writing to a closed pipe).
+    """
+    return await start_process(f'{{ {cmd}; }} | {{ cat; cat > /dev/null; }}', new_session=True)
 
 def format_pass_subtest(s: str) -> None:
     return f'...{green_code}[OK]{reset_code} {s}\n'
@@ -145,24 +154,27 @@ async def start_simulation():
 
     logger.debug(f'Starting simulation with command: {cmd.split(";")[0]}')
 
-    process = await start_process(cmd)  # don't need a PTY here, just start the simulation & read output
+    config.state.sim_starting = True
+    with interrupt.deferred(', the simulation has to finish starting before it can be stopped'):
+        process = await start_imunes_process(cmd)  # don't need a PTY here, just start the simulation & read output
 
-    return_code = None
-    while True:
-        line = await process.stdout.readline()
-        if not line:
-            break
-        pl = line.decode().strip()
+        return_code = None
+        while True:
+            line = await process.stdout.readline()
+            if not line:
+                break
+            pl = line.decode().strip()
         
-        if pl not in ["0", "1"]:
-            config.state.imunes_output += pl + '\n'
-            if print_live:
-                print(pl)
+            if pl not in ["0", "1"]:
+                config.state.imunes_output += pl + '\n'
+                if print_live:
+                    print(pl)
 
-        ## fetch and set eid
-        if pl.startswith("Experiment ID ="):
-            config.state.eid = pl.split()[-1]
-        return_code = pl
+            ## fetch and set eid
+            if pl.startswith("Experiment ID ="):
+                config.state.eid = pl.split()[-1]
+            return_code = pl
+        config.state.sim_starting = False
 
     ## Check return code
     if return_code != "0":
@@ -183,19 +195,22 @@ async def stop_simulation(eid=None) -> str:
     if not eid:
         eid = config.state.eid
     output = ''
-    process = await start_process(f'sudo imunes -b -e {eid}')
-    while True:
-        line = await process.stdout.readline()
-        if not line:
-            eid = None # TODO makes no sense now that you've added stop_all_ran_sims()
-            break
-        output += line.decode().strip() + '\n'
+    with interrupt.deferred():
+        process = await start_imunes_process(f'sudo imunes -b -e {eid}')
+        while True:
+            line = await process.stdout.readline()
+            if not line:
+                break
+            output += line.decode().strip() + '\n'
+        if eid in config.state.all_eids:
+            config.state.all_eids.remove(eid)
     config.state.sim_running = False
     return output
 
 async def stop_all_ran_sims():
-    for eid in config.state.all_eids:
-        await stop_simulation(eid)
+    with interrupt.deferred():
+        for eid in list(config.state.all_eids): # stop_simulation() removes from the list
+            await stop_simulation(eid)
 
 async def stop_node(node: str):
     output = ''
