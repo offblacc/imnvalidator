@@ -21,8 +21,7 @@ async def main(imn_file, config_filepath, verbose, validate_install):
         total_failed = await validate_installation()
         return total_failed
     else: # you got imn_file and config_filepath as args
-        await validate_simulation(imn_file, config_filepath)
-        return
+        return await validate_simulation(imn_file, config_filepath)
 
 
 async def validate_installation():
@@ -116,8 +115,8 @@ async def validate_simulation(imn_file, config_filepath, valinst=False):
                 failures == 0,
             )
         )
-    else:
-        return failures
+
+    return failures
 
 
 async def run_single_test(test):
