@@ -59,7 +59,8 @@ usage: validate.py [-h] [-v] [-t] [-a] [imn_file] [config_file]
 Run framework with specified arguments.
 
 positional arguments:
-  imn_file              Path to the imunes scheme
+  imn_file              Path to the imunes scheme, leave out if no test needs
+                        a simulation
   config_file           Path to the JSON config file defining the tests
 
 options:
@@ -83,6 +84,12 @@ python3 py/validate.py [imn_file] [config_file]
 ```
 
 Where `imn_file` is the path to the .imn file (IMUNES scheme file) and `config_file` is the path to the JSON file defining the tests to be run on that specific network setup, which I'll describe next on a simple `ping` test example.
+
+If none of the tests need a simulation (for example `check_install_host` and `send_command_host`, which only run commands on the host), leave out the scheme:
+
+```
+python3 py/validate.py [config_file]
+```
 
 First things first, this test will be ran on a network with nodes `pc1` and `pc2`, where `pc2` has IP address `10.0.0.22`.
 

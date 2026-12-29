@@ -18,15 +18,15 @@ async def main(imn_file, config_filepath, verbose, validate_install):
     config.config.VERBOSE = verbose
     config.config.validate_installation = validate_install
     
-    if validate_install: # you got scheme and config pairs in tests/*/; get and set config variables, don't forget them
+    if validate_install: # you got configs (and schemes, if needed) in tests/*/; get and set config variables, don't forget them
         total_failed = await validate_installation()
         return total_failed
-    else: # you got imn_file and config_filepath as args
+    else: # you got config_filepath (and imn_file, if needed) as args
         return await validate_simulation(imn_file, config_filepath)
 
 
 async def validate_installation():
-    # for each scheme.imn & test_config.json run validate_simulation(), then work out the quirks
+    # for each test_config.json (& scheme.imn, if there is one) run validate_simulation(), then work out the quirks
     total_num_failed, names_failed = 0, []
     for dir in config.config.test_dir.iterdir():
         if not dir.is_dir():
@@ -35,8 +35,10 @@ async def validate_installation():
             continue # ignore hidden (or ignored on purpose with . prepended)
         schemefile = dir / config.config.scheme_name
         configfile = dir / config.config.test_config_name
-        if not os.path.isfile(schemefile) or not os.path.isfile(configfile):
-            continue # check .imn and .json pair exists in the subdir
+        if not os.path.isfile(configfile):
+            continue # not a test
+        if not os.path.isfile(schemefile):
+            schemefile = None # fine for tests that don't need a simulation
         
         ## ================= EXPLICITLY AVOID =================
         if dir.name == 'big_simulation_resolve': # TODO make this a list here for easier adding...
@@ -80,7 +82,7 @@ async def validate_simulation(imn_file, config_filepath, valinst=False):
         exit(1)
 
     ## Check nodes the framework will connect to even exist in the IMUNES file
-    missing = util.nodes_exist(imn_file, config_filepath)
+    missing = util.nodes_exist(imn_file, config_filepath) if imn_file else None
     if missing:
         print(
             "You have the following nodes specified in the test file that are not found in the IMUNES simulation:",
@@ -126,6 +128,9 @@ async def run_single_test(test):
 
     try:
         status, output = await strategy_function(test)
+    except util.SimulationStartError:
+        print(f'Could not run test: {test["name"]}')
+        raise
     except util.SimulationWarnings as warnings:
         status = False
         output = util.format_output_frame(str(warnings))
@@ -145,7 +150,7 @@ if __name__ == "__main__":
     description="Run framework with specified arguments."
 )
     # Make these optional by setting nargs='?' and a default of None.
-    parser.add_argument("imn_file", nargs="?", default=None, help="Path to the imunes scheme")
+    parser.add_argument("imn_file", nargs="?", default=None, help="Path to the imunes scheme, leave out if no test needs a simulation")
     parser.add_argument("config_file", nargs="?", default=None, help="Path to the JSON config file defining the tests")
 
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose mode")
@@ -159,8 +164,13 @@ if __name__ == "__main__":
     if args.validate_installation and (args.imn_file is not None or args.config_file is not None):
         parser.error("When using -a (--validate--installation), do not provide imn_file or config_file.")
 
-    if not args.validate_installation and (args.imn_file is None or args.config_file is None):
-        parser.error("Either provide both imn_file and config_file, or use --aggregate-run.")
+    if not args.validate_installation:
+        if args.imn_file is None:
+            parser.error("Either provide config_file (and imn_file, if the tests need a simulation), or use -a (--validate-installation).")
+        if args.config_file is None: # only one file given, that's the config
+            if args.imn_file.endswith('.imn'):
+                parser.error("config_file is missing.")
+            args.imn_file, args.config_file = None, args.imn_file
     
     if args.timeit:
         start = time.time()

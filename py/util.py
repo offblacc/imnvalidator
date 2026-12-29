@@ -181,6 +181,9 @@ async def start_simulation(allow_warn=False) -> bool:
 
 async def _run_imunes_start():
     imn_file = config.config.imunes_filename
+    if not imn_file:
+        print("Error: this test needs a simulation, but no IMUNES scheme (.imn file) was given.")
+        raise SimulationStartError("No IMUNES scheme")
     print_live = config.config.VERBOSE
     config.state.imunes_output = '' # reset to empty for new sim output log
     
