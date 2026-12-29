@@ -72,25 +72,18 @@ async def ping_check(source_node_name, target_ip, eid, timeout=2, count=2) -> Tu
 
 
 def nodes_exist(imn_file, test_config_filepath) -> set:
-    """Tests whether nodes from:
-    'source_node',
-    'source_nodes'
-
-    fields in the json test config are in the IMUNES scheme themselves.
+    """Checks that all nodes mentioned in the json test config exist in the IMUNES scheme.
     Used to avoid stacktraces from deep within (...himage calls) saying
     node doesn't exist when connecting to it (and warn user of a, quite possibly, typo).
 
     When adding a new type of test TRY to have nodes the framework is connecting
-    to in fields named source_node or source_nodes (or both, but why would you do that?). If
-    for some reason there is need for a different name for a field in JSON that holds the
-    nodes the framework is connecting to at one point, add them to this function in the
-    appropriate list.
-
-    It checks across all tests .. finish me
+    to in fields named source_node or source_nodes. If for some reason there is need for a
+    different name for a field in JSON that holds nodes, add it to the list below.
+    A field can hold a node, a list of nodes, or an object with nodes as keys.
 
     Args:
-        imn_file (_type_): _description_
-        test_config_filepath (_type_): _description_
+        imn_file: Path to the IMUNES scheme
+        test_config_filepath: Path to the JSON test config
 
     Returns:
         set: A set of missing nodes.
@@ -99,7 +92,14 @@ def nodes_exist(imn_file, test_config_filepath) -> set:
     chk_data_flds = [
         'source_node',
         'source_nodes',
-        'on_nodes'
+        'on_nodes',
+        'node',
+        'src_tgt_pairs',
+        'router_turnoff',
+        'router_checkriptable',
+        'router_checkospftable',
+        'disable_link_n1',
+        'disable_link_n2'
     ]
 
     with open(imn_file, 'r') as imn_f, open(test_config_filepath, 'r') as schema_f:
@@ -115,8 +115,9 @@ def nodes_exist(imn_file, test_config_filepath) -> set:
             print("Error parsing test_config file as a JSON file.")
             raise e
         
-        # Extract node names from IMN data
+        # Extract node names and ids from IMN data, himage takes both
         imn_nodes = set(imn_data["nodes"][node]["name"] for node in imn_data["nodes"])
+        imn_nodes.update(imn_data["nodes"])
 
         # Collect nodes from test configuration
         test_config_nodes = set()

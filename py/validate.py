@@ -86,7 +86,7 @@ async def validate_simulation(imn_file, config_filepath, valinst=False):
     if missing:
         print(
             "You have the following nodes specified in the test file that are not found in the IMUNES simulation:",
-            ", ".join(missing),
+            ", ".join(sorted(missing)),
         )
         exit(1)
 
